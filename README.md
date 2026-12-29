@@ -2,6 +2,8 @@
 
 **ML-assisted invoice & expense reconciliation with exact integer paise arithmetic.**
 
+**Live Demo:** https://invoicelens-production.up.railway.app · **API Docs:** https://invoicelens-production.up.railway.app/docs · **Health:** https://invoicelens-production.up.railway.app/health
+
 InvoiceLens compares Purchase Orders against Vendor Invoices — or Receipt Registers against Bank Debits — by separating the *uncertain* step (matching differently worded line items) from the *deterministic* step (computing exact monetary differences). It ships as a single-service FastAPI app with a dependency-free UI, an interactive first-run App Guide, SQLite audit history, downloadable sample files, and Docker/cloud deployment configs.
 
 ---
