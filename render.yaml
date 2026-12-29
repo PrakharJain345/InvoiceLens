@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: invoicelens
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: LENS_DB
+        value: /data/reviews.db
+      - key: PORT
+        value: "8000"
+    # Note: Attach a persistent disk at /data (paid plan) if you want SQLite
+    # history to survive container restarts and redeploys.
