@@ -1,0 +1,31 @@
+split,product,alias,confuser
+train,Wireless mouse black,Black cordless mouse,Black wired mouse
+train,USB C charging cable 2m,2m Type C charger cord,USB C charging cable 1m
+train,Office chair mesh,Mesh desk chair,Office chair leather
+train,A4 paper 80gsm,Printer paper A4 80 gsm,A4 paper 70gsm
+train,Monitor 24 inch,24in display,Monitor 27 inch
+train,Blue ballpoint pen,Ball pen blue,Red ballpoint pen
+train,Portable SSD 1TB,1 TB external SSD,Portable HDD 1TB
+train,Laptop stand aluminium,Aluminum notebook stand,Laptop sleeve aluminium
+train,Whiteboard marker black,Black dry erase marker,Whiteboard marker green
+train,Network switch 8 port,8 port ethernet switch,Network switch 16 port
+train,Steel water bottle 1L,Water bottle stainless steel 1 L,Plastic water bottle 1L
+train,HDMI cable 3m,3m HDMI cord,HDMI adapter 3m
+train,USB keyboard compact,Compact USB keyboard,USB mouse compact
+train,Desk lamp LED,LED table lamp,Desk fan LED
+train,Toner cartridge 88A,88A printer toner,Toner cartridge 12A
+train,Copy paper A3,Paper for copier A3,Copy paper A4
+train,Sanitizer 500ml,Hand sanitizer 500 ml,Sanitizer 100ml
+train,Office desk oak,Oak office work desk,Office desk pine
+train,Ink cartridge cyan,Cyan ink refill cartridge,Ink cartridge yellow
+train,Video camera HD,HD video camera,Video camera UHD
+test,Wireless keyboard,Keyboard cordless,Wired keyboard
+test,USB C hub 7 port,7 port Type C hub,USB C hub 4 port
+test,Printer paper A4 75gsm,A4 copier paper 75 gsm,Printer paper A4 80gsm
+test,Webcam 1080p,1080p USB webcam,Webcam 720p
+test,Black notebook A5,A5 notebook black,Blue notebook A5
+test,Noise cancelling headphones,Headphones noise canceling,Noise cancelling microphone
+test,Adjustable monitor arm,Display arm adjustable,Adjustable monitor riser
+test,Travel backpack,Backpack for travel,Travel suitcase
+test,Desk organizer bamboo,Bamboo desktop organiser,Desk organizer metal
+test,Cartridge magenta,Magenta printer ink,Cartridge cyan
