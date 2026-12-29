@@ -1,0 +1,1988 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="InvoiceLens reconciles purchase orders against invoices and receipt registers against bank debits using ML line-item matching and exact integer paise math.">
+<title>InvoiceLens · Invoice &amp; Expense Reconciliation</title>
+<style>
+:root{
+  --bg:#f4f7f8;
+  --surface:#ffffff;
+  --surface-alt:#f8fbfb;
+  --ink:#14282e;
+  --ink-soft:#4a6066;
+  --muted:#64787e;
+  --line:#dce5e6;
+  --line-strong:#c4d4d6;
+  --brand:#08766a;
+  --brand-hover:#065e54;
+  --brand-deep:#0a4945;
+  --brand-tint:#e6f4f1;
+  --brand-tint-2:#d1ebe5;
+  --ok:#06745f;
+  --ok-bg:#e0f5ee;
+  --warn:#9e4e08;
+  --warn-bg:#fff2dc;
+  --warn-line:#f3d29b;
+  --bad:#b42318;
+  --bad-bg:#fef1f0;
+  --info:#175cd3;
+  --info-bg:#edf4ff;
+  --radius-sm:8px;
+  --radius-md:12px;
+  --radius-lg:16px;
+  --shadow-sm:0 1px 2px rgba(10,36,34,.04),0 2px 6px rgba(10,36,34,.03);
+  --shadow-md:0 12px 32px rgba(10,36,34,.12),0 2px 8px rgba(10,36,34,.06);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+}
+h1,h2,h3,h4,p{margin:0}
+h1{font-size:30px;line-height:1.15;letter-spacing:-.03em;font-weight:720}
+h2{font-size:17px;line-height:1.3;letter-spacing:-.015em;font-weight:680}
+h3{font-size:14.5px;font-weight:660}
+small,.muted{color:var(--muted);font-size:12.5px}
+small{display:block}
+strong{font-weight:650}
+a{color:var(--brand);text-decoration:none}
+a:hover{text-decoration:underline}
+code{
+  font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  background:#eff4f5;
+  padding:2px 6px;
+  border-radius:5px;
+  color:#15363c;
+}
+pre{
+  margin:8px 0 0;
+  padding:12px 14px;
+  border-radius:var(--radius-sm);
+  background:#0f2729;
+  color:#e4f4f1;
+  font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  overflow:auto;
+}
+
+/* Header & Navigation */
+header{
+  position:sticky;
+  top:0;
+  z-index:20;
+  background:rgba(255,255,255,.94);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+nav{
+  max-width:1260px;
+  margin:0 auto;
+  padding:0 24px;
+  height:68px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:20px;
+  font-weight:740;
+  letter-spacing:-.03em;
+  color:var(--ink);
+  margin-right:18px;
+  cursor:pointer;
+  background:none;
+  border:none;
+  padding:4px 0;
+}
+.brand:hover{background:none}
+.brand svg{flex-shrink:0}
+.nav-links{display:flex;align-items:center;gap:4px}
+.nav-btn{
+  border:none;
+  background:transparent;
+  color:var(--ink-soft);
+  padding:8px 13px;
+  border-radius:var(--radius-sm);
+  font-weight:600;
+  font-size:13.5px;
+  cursor:pointer;
+  transition:background .15s,color .15s;
+}
+.nav-btn:hover{background:#edf4f3;color:var(--ink)}
+.nav-btn.active{background:var(--brand-tint);color:var(--brand)}
+.push{margin-left:auto}
+.status-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:5px 11px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:600;
+  color:var(--ok);
+  background:var(--ok-bg);
+  border:1px solid #cceadf;
+  white-space:nowrap;
+}
+.status-pill.off{color:var(--warn);background:var(--warn-bg);border-color:var(--warn-line)}
+.status-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+/* Buttons & Controls */
+button,input,select{
+  font:inherit;
+  color:inherit;
+}
+.btn,nav button.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  background:var(--surface);
+  color:var(--ink);
+  padding:8px 14px;
+  font-weight:600;
+  font-size:13.5px;
+  cursor:pointer;
+  transition:background .14s,border-color .14s,box-shadow .14s,transform .08s;
+  white-space:nowrap;
+  text-decoration:none;
+}
+.btn:hover{background:#f0f7f6;border-color:#93bdb7;text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.58;cursor:not-allowed;transform:none}
+.btn-primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn-primary:hover{background:var(--brand-hover);border-color:var(--brand-hover)}
+.btn-ghost{border-color:transparent;background:transparent;color:var(--ink-soft)}
+.btn-ghost:hover{background:#edf4f3;border-color:transparent;color:var(--ink)}
+.btn-danger{color:var(--bad);border-color:#f2c7c3;background:#fff}
+.btn-danger:hover{background:var(--bad-bg);border-color:#e89b94}
+.btn-sm{padding:6px 10px;font-size:12.5px}
+.btn-xs{padding:4px 8px;font-size:12px}
+.link-btn{
+  border:none;
+  background:none;
+  color:var(--brand);
+  font-weight:600;
+  font-size:13px;
+  padding:2px 4px;
+  cursor:pointer;
+  border-radius:5px;
+}
+.link-btn:hover{background:var(--brand-tint);text-decoration:none}
+
+input[type=text],input[type=search],input:not([type]),select{
+  width:100%;
+  min-width:0;
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  background:var(--surface);
+  padding:9px 12px;
+  font-size:13.5px;
+  transition:border-color .15s,box-shadow .15s;
+}
+input:focus,select:focus,.btn:focus-visible,.nav-btn:focus-visible,tr[data-id]:focus-visible{
+  outline:none;
+  border-color:var(--brand);
+  box-shadow:0 0 0 3px rgba(8,118,106,.16);
+}
+input.invalid{border-color:#d92d20;background:#fff8f8}
+label.field{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink-soft)}
+
+/* Layout */
+main{
+  flex:1;
+  width:100%;
+  max-width:1260px;
+  margin:28px auto 44px;
+  padding:0 24px;
+}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row-nowrap{flex-wrap:nowrap}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.eyebrow{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-size:11px;
+  font-weight:750;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--brand);
+  margin-bottom:6px;
+}
+.subhead{margin-top:6px;color:var(--muted);font-size:13.5px}
+.grid{display:grid;gap:16px;margin:20px 0}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.split{grid-template-columns:minmax(0,2.3fr) minmax(300px,1fr);align-items:start}
+.space{margin-top:16px}
+.space-sm{margin-top:10px}
+.space-lg{margin-top:24px}
+
+/* Cards */
+.card{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-sm);
+  overflow:hidden;
+}
+.pad{padding:20px}
+.pad-lg{padding:26px}
+.sticky-panel{position:sticky;top:88px}
+.kpi-label{font-size:12.5px;font-weight:600;color:var(--ink-soft);display:flex;align-items:center;gap:6px}
+.metric{font-size:27px;font-weight:720;letter-spacing:-.03em;margin:8px 0 4px;line-height:1.15}
+.kpi-dark{
+  background:linear-gradient(145deg,#0b514c 0%,#083a37 100%);
+  color:#fff;
+  border:none;
+  position:relative;
+}
+.kpi-dark .kpi-label{color:#bce8de}
+.kpi-dark small{color:#bdeae0}
+.kpi-dark svg.wave{position:absolute;right:-6px;bottom:-6px;width:44%;height:96%;pointer-events:none;opacity:.55}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{
+  font-size:11.5px;
+  font-weight:600;
+  padding:2px 8px;
+  border-radius:999px;
+  background:#eff4f5;
+  color:var(--ink-soft);
+}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.info{background:var(--info-bg);color:var(--info)}
+
+/* Badges & Alerts */
+.badge{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font-size:12px;
+  font-weight:650;
+  padding:4px 9px;
+  border-radius:999px;
+  background:var(--ok-bg);
+  color:var(--ok);
+  white-space:nowrap;
+}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.bad{background:var(--bad-bg);color:var(--bad)}
+.badge.info{background:var(--info-bg);color:var(--info)}
+.badge.neutral{background:#edf2f3;color:var(--ink-soft)}
+.banner{
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  padding:13px 16px;
+  border-radius:var(--radius-md);
+  margin:16px 0;
+  font-size:13.5px;
+  border:1px solid var(--warn-line);
+  background:var(--warn-bg);
+  color:#7e3e05;
+}
+.banner.info{background:var(--info-bg);border-color:#c6ddff;color:#14439a}
+.banner.ok{background:var(--ok-bg);border-color:#b8e6d5;color:#055c4b}
+.banner-icon{font-size:16px;line-height:1.3;flex-shrink:0}
+
+/* Progress track */
+.track{height:7px;background:#e8efef;border-radius:999px;overflow:hidden;margin-top:8px}
+.track > div{height:100%;border-radius:999px;background:linear-gradient(90deg,#16a085,#0b766a);transition:width .25s ease}
+.track.warn > div{background:linear-gradient(90deg,#e59835,#c86a14)}
+.track.manual > div{background:linear-gradient(90deg,#3b82f6,#1d4ed8)}
+
+/* Segmented pills */
+.seg{
+  display:inline-flex;
+  background:#eef3f4;
+  padding:3px;
+  border-radius:10px;
+  gap:2px;
+}
+.seg button{
+  border:none;
+  background:transparent;
+  color:#51686e;
+  font-size:12.5px;
+  font-weight:600;
+  padding:5px 11px;
+  border-radius:7px;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.seg button:hover{color:var(--ink)}
+.seg button.active{
+  background:#fff;
+  color:var(--brand-deep);
+  box-shadow:0 1px 3px rgba(15,40,42,.12);
+}
+
+/* Table */
+.table-toolbar{
+  padding:16px 20px;
+  border-bottom:1px solid var(--line);
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px;
+}
+.search-box{position:relative;flex:1;min-width:170px;max-width:260px}
+.search-box input{padding-left:32px;padding-top:7px;padding-bottom:7px;font-size:13px}
+.search-box::before{
+  content:"⌕";
+  position:absolute;
+  left:10px;
+  top:50%;
+  transform:translateY(-52%);
+  color:var(--muted);
+  font-size:15px;
+  pointer-events:none;
+}
+.sort-select{width:auto;min-width:165px;padding:7px 10px;font-size:13px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+th{
+  background:var(--surface-alt);
+  color:var(--muted);
+  font-size:11.5px;
+  font-weight:700;
+  letter-spacing:.03em;
+  text-transform:uppercase;
+  padding:11px 14px;
+  border-bottom:1px solid var(--line);
+  white-space:nowrap;
+}
+td{
+  padding:13px 14px;
+  border-bottom:1px solid #edf2f3;
+  vertical-align:middle;
+  white-space:nowrap;
+}
+td:first-child,th:first-child{padding-left:20px}
+td:last-child,th:last-child{padding-right:20px}
+tbody tr:last-child td{border-bottom:none}
+tr[data-id]{cursor:pointer;transition:background .1s}
+tr[data-id]:hover{background:#f1faf8}
+tr[data-id].chosen{background:#e9f7f4}
+tr[data-id].chosen td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
+.cell-main{font-weight:620;color:var(--ink);white-space:normal;min-width:150px}
+.cell-sub{font-size:12px;color:var(--muted);margin-top:2px;font-weight:400}
+.num{text-align:right}
+.delta-pos{color:#b44f0d;font-weight:680}
+.delta-neg{color:#28558c;font-weight:620}
+.delta-zero{color:var(--muted)}
+.empty-state{
+  text-align:center;
+  padding:40px 20px;
+  color:var(--muted);
+}
+.empty-state h3{color:var(--ink);margin-bottom:6px}
+.empty-icon{font-size:32px;margin-bottom:8px;opacity:.75}
+
+/* Evidence panel */
+.source-box{
+  position:relative;
+  background:#f4f8f8;
+  border:1px solid #e1eaea;
+  border-radius:var(--radius-sm);
+  padding:10px 12px;
+  margin-top:6px;
+  font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color:#1f3d42;
+  overflow-wrap:anywhere;
+}
+.source-head{display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:12.5px}
+.calc-box{
+  background:var(--surface-alt);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  padding:11px 13px;
+  margin-top:12px;
+  font-size:12.5px;
+  color:var(--ink-soft);
+}
+.calc-line{display:flex;justify-content:space-between;padding:2px 0}
+.calc-total{border-top:1px dashed var(--line-strong);margin-top:6px;padding-top:6px;font-weight:700;color:var(--ink)}
+hr{border:0;border-top:1px solid var(--line);margin:15px 0}
+
+/* Intake / Prepare Review */
+.stepper{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:14px 0 20px;
+  flex-wrap:wrap;
+}
+.step-item{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:13px;
+  font-weight:600;
+  color:var(--muted);
+}
+.step-item.active{color:var(--brand)}
+.step-item.done{color:var(--ok)}
+.step-num{
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  font-size:12px;
+  font-weight:700;
+  background:#e6eeef;
+  color:var(--ink-soft);
+}
+.step-item.active .step-num{background:var(--brand);color:#fff}
+.step-item.done .step-num{background:var(--ok-bg);color:var(--ok)}
+.step-sep{width:28px;height:1px;background:var(--line-strong)}
+
+.mode-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 18px}
+.mode-card{
+  text-align:left;
+  border:1.5px solid var(--line);
+  border-radius:var(--radius-md);
+  background:var(--surface);
+  padding:15px 16px;
+  cursor:pointer;
+  transition:border-color .15s,background .15s,box-shadow .15s;
+}
+.mode-card:hover{border-color:#93bdb7;background:#fafefe}
+.mode-card.active{
+  border-color:var(--brand);
+  background:var(--brand-tint);
+  box-shadow:0 0 0 3px rgba(8,118,106,.1);
+}
+.mode-card h3{color:var(--ink);margin-bottom:3px;display:flex;align-items:center;gap:8px}
+.mode-card p{font-size:12.5px;color:var(--ink-soft)}
+
+.dropzone{
+  border:1.5px dashed #8cb8b1;
+  border-radius:var(--radius-md);
+  background:#f4fbf9;
+  padding:18px 16px;
+  text-align:center;
+  margin:12px 0;
+  cursor:pointer;
+  transition:border-color .15s,background .15s,transform .1s;
+  display:block;
+}
+.dropzone:hover,.dropzone.drag{
+  border-color:var(--brand);
+  background:#e5f5f1;
+}
+.dropzone input[type=file]{display:none}
+.dropzone strong{color:var(--brand-deep)}
+.dropzone small{margin-top:3px}
+.upload-meta{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  margin:8px 0 12px;
+  font-size:12.5px;
+}
+
+.edit-row{
+  display:grid;
+  grid-template-columns:2fr .72fr .95fr 32px;
+  gap:6px;
+  margin:6px 0;
+  align-items:center;
+}
+.edit-row.bank{grid-template-columns:1.12fr 1.6fr .95fr 32px}
+.edit-row input{padding:7px 8px;font-size:13px}
+.edit-head{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-top:10px}
+.icon-btn{
+  width:30px;
+  height:32px;
+  border-radius:var(--radius-sm);
+  border:1px solid transparent;
+  background:transparent;
+  color:var(--muted);
+  cursor:pointer;
+  font-size:16px;
+  display:grid;
+  place-items:center;
+}
+.icon-btn:hover{background:var(--bad-bg);color:var(--bad)}
+.subtotal-bar{
+  margin-top:12px;
+  padding-top:12px;
+  border-top:1px solid var(--line);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font-size:13px;
+}
+
+details{margin:10px 0;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-alt);padding:8px 12px}
+details summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--ink-soft);list-style-position:inside}
+details[open] summary{margin-bottom:8px;color:var(--ink)}
+
+/* Guide & Architecture */
+.hero{
+  background:linear-gradient(135deg,#0a4945 0%,#08766a 65%,#129684 100%);
+  color:#fff;
+  border-radius:var(--radius-lg);
+  padding:30px;
+  position:relative;
+  overflow:hidden;
+  box-shadow:var(--shadow-sm);
+}
+.hero h1{color:#fff;font-size:32px;margin-bottom:10px}
+.hero p{color:#dcf5ee;max-width:650px;font-size:15px}
+.hero .btn-light{background:#fff;color:var(--brand-deep);border-color:#fff}
+.hero .btn-light:hover{background:#e9f7f4}
+.hero .btn-outline-light{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)}
+.hero .btn-outline-light:hover{background:rgba(255,255,255,.22)}
+.hero svg.bg-art{position:absolute;right:0;bottom:0;height:100%;width:42%;opacity:.28;pointer-events:none}
+
+.guide-step{
+  display:flex;
+  gap:13px;
+  padding:16px;
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  background:var(--surface);
+}
+.guide-num{
+  flex-shrink:0;
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  background:var(--brand-tint);
+  color:var(--brand);
+  font-weight:750;
+  display:grid;
+  place-items:center;
+  font-size:13px;
+}
+.pipeline{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:10px;
+  margin-top:14px;
+}
+.pipe-node{
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  background:var(--surface-alt);
+  padding:13px 12px;
+  position:relative;
+}
+.pipe-node strong{display:block;font-size:12.5px;color:var(--brand-deep);margin-bottom:3px}
+.pipe-node small{font-size:11.5px;line-height:1.4}
+.pipe-node:not(:last-child)::after{
+  content:"→";
+  position:absolute;
+  right:-10px;
+  top:50%;
+  transform:translateY(-50%);
+  color:var(--brand);
+  font-weight:700;
+  z-index:2;
+}
+.tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;margin-top:12px}
+.tpl-card{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  padding:12px 13px;
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  background:var(--surface-alt);
+}
+.kbd{
+  display:inline-block;
+  font:11.5px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;
+  padding:3px 7px;
+  border:1px solid var(--line-strong);
+  border-bottom-width:2px;
+  border-radius:5px;
+  background:#fff;
+  color:var(--ink);
+}
+
+/* Modal */
+.modal-backdrop{
+  position:fixed;
+  inset:0;
+  z-index:50;
+  background:rgba(12,32,34,.52);
+  backdrop-filter:blur(4px);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:18px;
+  animation:fadeIn .15s ease;
+}
+.modal{
+  width:100%;
+  max-width:740px;
+  max-height:92vh;
+  overflow-y:auto;
+  background:var(--surface);
+  border-radius:20px;
+  box-shadow:var(--shadow-md);
+  animation:popIn .16s ease;
+}
+.modal.modal-sm{max-width:440px}
+.modal-hero{
+  background:linear-gradient(135deg,#0a4945,#08766a);
+  color:#fff;
+  padding:26px 28px 22px;
+  position:relative;
+}
+.modal-hero h2{font-size:23px;color:#fff;letter-spacing:-.02em}
+.modal-hero p{color:#d8f3ec;margin-top:6px;font-size:14px}
+.modal-close{
+  position:absolute;
+  top:16px;
+  right:16px;
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  border:1px solid rgba(255,255,255,.3);
+  background:rgba(255,255,255,.12);
+  color:#fff;
+  font-size:18px;
+  cursor:pointer;
+  display:grid;
+  place-items:center;
+}
+.modal-close:hover{background:rgba(255,255,255,.25)}
+.modal-body{padding:22px 28px 24px}
+.mini-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+.mini-step{
+  padding:12px;
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  background:var(--surface-alt);
+}
+.mini-step b{display:block;font-size:12px;color:var(--brand);margin-bottom:3px}
+.mini-step span{font-size:12px;color:var(--ink-soft);line-height:1.35;display:block}
+.modal-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  padding-top:16px;
+  border-top:1px solid var(--line);
+  margin-top:18px;
+}
+.check-label{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-soft);cursor:pointer}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+
+/* History rows */
+.hist-item{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:14px 0;
+  border-bottom:1px solid #edf2f3;
+  flex-wrap:wrap;
+}
+.hist-item:last-child{border-bottom:none}
+.hist-main{min-width:200px;flex:1}
+.hist-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Toast */
+#msg{
+  position:fixed;
+  bottom:22px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:60;
+  padding:11px 18px;
+  border-radius:10px;
+  background:#152c31;
+  color:#fff;
+  font-size:13.5px;
+  font-weight:500;
+  box-shadow:0 8px 24px rgba(0,0,0,.22);
+  max-width:92vw;
+  display:flex;
+  align-items:center;
+  gap:9px;
+}
+#msg.error{background:#9b1c1c}
+#msg.ok{background:#065f46}
+
+/* Spinner */
+.spinner{
+  display:inline-block;
+  width:14px;
+  height:14px;
+  border:2px solid currentColor;
+  border-right-color:transparent;
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Footer */
+footer{
+  margin-top:auto;
+  border-top:1px solid var(--line);
+  background:var(--surface);
+  padding:16px 24px;
+  color:var(--muted);
+  font-size:12.5px;
+}
+.foot-inner{
+  max-width:1260px;
+  margin:0 auto;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+
+/* Responsive */
+@media(max-width:1024px){
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .split{grid-template-columns:1fr}
+  .sticky-panel{position:static}
+  .pipeline{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pipe-node::after{display:none}
+}
+@media(max-width:740px){
+  nav{height:auto;padding:12px 14px;flex-wrap:wrap;gap:8px}
+  .brand{margin-right:auto;font-size:18px}
+  .status-pill{display:none}
+  .nav-links{order:3;width:100%;overflow-x:auto}
+  main{margin:18px auto 32px;padding:0 14px}
+  h1{font-size:24px}
+  .g3,.g2,.mode-cards,.mini-steps{grid-template-columns:1fr}
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .metric{font-size:22px}
+  .kpi-dark svg.wave,.hero svg.bg-art{display:none}
+  .modal-body,.modal-hero{padding:18px 20px}
+  .pipeline{grid-template-columns:1fr}
+  .pad,.pad-lg{padding:16px}
+  .edit-row{grid-template-columns:1.6fr .65fr .85fr 28px}
+  .edit-row.bank{grid-template-columns:1.05fr 1.3fr .85fr 28px}
+}
+@media(max-width:480px){
+  .g4{grid-template-columns:1fr}
+}
+
+/* Print */
+@media print{
+  header,footer,.tools,.seg,.table-toolbar,#msg,.modal-backdrop,select,.link-btn,.btn,.banner .btn{display:none!important}
+  body{background:#fff}
+  main{margin:0;padding:0;max-width:none}
+  .split{display:block}
+  .card{box-shadow:none;break-inside:avoid;border-color:#ccc}
+  .kpi-dark,.kpi-dark small,.kpi-dark .kpi-label{background:#fff!important;color:#000!important}
+  .scroll{overflow:visible}
+  td,th{padding:7px 8px}
+  .sticky-panel{margin-top:16px}
+}
+</style>
+</head>
+<body>
+<header>
+  <nav>
+    <button class="brand" onclick="render()" aria-label="InvoiceLens home">
+      <svg width="32" height="34" viewBox="0 0 34 36" aria-hidden="true">
+        <rect width="34" height="36" rx="10" fill="#08766a"/>
+        <path d="M8 10h18M8 16h12M8 22h6" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M16 24l4 4 8-10" stroke="#9df1ca" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      InvoiceLens
+    </button>
+    <div class="nav-links" role="navigation" aria-label="Main navigation">
+      <button class="nav-btn" id="nav-work" onclick="render()">Workspace</button>
+      <button class="nav-btn" id="nav-hist" onclick="historyPage()">History</button>
+      <button class="nav-btn" id="nav-guide" onclick="guidePage()">Guide</button>
+    </div>
+    <span class="push"></span>
+    <span class="status-pill" id="health-pill" title="Backend service status">
+      <span class="status-dot"></span><span id="health-text">Ready</span>
+    </span>
+    <button class="btn btn-ghost btn-sm" onclick="openWelcome()" title="Open quick-start guide">? Quick Guide</button>
+    <button class="btn btn-primary btn-sm" onclick="fresh()">＋ New review</button>
+  </nav>
+</header>
+
+<main id="main" aria-live="polite"></main>
+
+<footer>
+  <div class="foot-inner">
+    <span><strong>InvoiceLens</strong> · FastAPI · PyMuPDF · scikit-learn · SciPy · SQLite · Exact integer paise math</span>
+    <div class="tools">
+      <button class="link-btn" onclick="guidePage()">App Guide</button>
+      <button class="link-btn" onclick="openWelcome()">Quick Tour</button>
+      <a href="/docs" target="_blank" rel="noopener">API Docs</a>
+      <a href="/health" target="_blank" rel="noopener">Health</a>
+    </div>
+  </div>
+</footer>
+
+<div id="msg" hidden role="status" aria-live="assertive"></div>
+<div id="modal-root"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const money = x => (x < 0 ? '−' : '') + '₹' + (Math.abs(x) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const amt = x => {
+  if (!x || x.price === '' || isNaN(Number(x.price))) return 0;
+  return Math.round(Number(x.price) * 100) * (Number(x.qty) || 0);
+};
+const GUIDE_KEY = 'invoicelens_guide_seen_v1';
+
+let d = null;
+let r = null;
+let selected = 0;
+let filterMode = 'all'; // 'all' | 'flagged' | 'matched'
+let searchTerm = '';
+let sortMode = 'default';
+let sample = false;
+let saved = null;
+let toastTimer = null;
+let skips = {};
+let uploadedMeta = { left: null, right: null };
+let records = [];
+let histSearch = '';
+let histStatus = 'All';
+let histKind = 'all';
+let health = { ok: true, version: '1.1.0', ocr: false };
+let currentView = 'work';
+
+function toast(text, type = 'info') {
+  const el = $('msg');
+  el.className = type === 'error' ? 'error' : type === 'ok' ? 'ok' : '';
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 4800);
+}
+
+async function api(path, body, method) {
+  const opts = body instanceof FormData
+    ? { body, method: 'POST' }
+    : body !== undefined
+      ? { body: JSON.stringify(body), method: method || 'POST', headers: { 'Content-Type': 'application/json' } }
+      : { method: method || 'GET' };
+  const res = await fetch(path, opts);
+  let json = null;
+  try { json = await res.json(); } catch (_) { json = {}; }
+  if (!res.ok) {
+    const detail = Array.isArray(json.detail)
+      ? json.detail.map(e => e.loc.slice(1).join(' ') + ' · ' + e.msg).join(', ')
+      : (json.detail || `Request failed (HTTP ${res.status})`);
+    throw Error(detail);
+  }
+  return json;
+}
+
+window.onunhandledrejection = e => {
+  toast(e.reason?.message || 'Unexpected error occurred.', 'error');
+};
+
+async function checkHealth() {
+  try {
+    const h = await api('/health');
+    health = { ok: true, version: h.version || '1.1.0', ocr: !!h.ocr };
+    $('health-pill').className = 'status-pill';
+    $('health-text').textContent = health.ocr ? 'OCR Ready' : 'API Ready';
+  } catch (_) {
+    health.ok = false;
+    $('health-pill').className = 'status-pill off';
+    $('health-text').textContent = 'Offline';
+  }
+}
+
+function setNav(active) {
+  currentView = active;
+  $('nav-work').className = 'nav-btn' + (active === 'work' ? ' active' : '');
+  $('nav-hist').className = 'nav-btn' + (active === 'hist' ? ' active' : '');
+  $('nav-guide').className = 'nav-btn' + (active === 'guide' ? ' active' : '');
+}
+
+function page(html, active = 'work') {
+  $('main').innerHTML = html;
+  setNav(active);
+}
+
+function names() {
+  return d && d.bank ? ['Receipt register', 'Bank debits'] : ['Purchase order', 'Invoice'];
+}
+
+function closeModal() {
+  $('modal-root').innerHTML = '';
+}
+
+function openWelcome() {
+  const seen = localStorage.getItem(GUIDE_KEY) === '1';
+  $('modal-root').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)dismissWelcome()">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+        <div class="modal-hero">
+          <button class="modal-close" aria-label="Close guide" onclick="dismissWelcome()">×</button>
+          <div class="eyebrow" style="color:#9df1ca">Welcome to InvoiceLens</div>
+          <h2 id="welcome-title">Catch billing errors in seconds.</h2>
+          <p>Match purchase orders against invoices, or receipt registers against bank debits — powered by ML line-item matching and exact integer paise math.</p>
+        </div>
+        <div class="modal-body">
+          <div class="mini-steps">
+            <div class="mini-step"><b>1 · Choose mode</b><span>Pick Order vs. Invoice or Receipts vs. Bank Debits.</span></div>
+            <div class="mini-step"><b>2 · Upload files</b><span>Drop PDF or CSV files, paste rows, or load a demo.</span></div>
+            <div class="mini-step"><b>3 · Review flags</b><span>Inspect ML match scores, price/qty diffs &amp; source lines.</span></div>
+            <div class="mini-step"><b>4 · Save &amp; export</b><span>Record decisions, catch duplicates &amp; export CSV/PDF.</span></div>
+          </div>
+          <div class="grid g2" style="margin:0">
+            <div class="card pad" style="background:var(--surface-alt);box-shadow:none">
+              <h3>📄 Order &amp; Invoice</h3>
+              <p class="muted space-sm">Links synonym descriptions (like <em>Wireless keyboard</em> ↔ <em>Cordless keyboard</em>), flags quantity/price changes, unordered items &amp; historical price spikes.</p>
+            </div>
+            <div class="card pad" style="background:var(--surface-alt);box-shadow:none">
+              <h3>🏦 Receipts &amp; Bank Debits</h3>
+              <p class="muted space-sm">Matches normalized merchants within ±3 days, highlights amount mismatches, and separates positive discrepancies from the net total.</p>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <label class="check-label">
+              <input type="checkbox" id="dont-show-guide" ${seen ? 'checked' : ''} style="width:auto">
+              Don't show automatically on startup
+            </label>
+            <div class="tools">
+              <button class="btn btn-sm" onclick="dismissWelcome();guidePage()">Full Guide</button>
+              <button class="btn btn-sm" onclick="dismissWelcome();demo(true)">Receipts Demo</button>
+              <button class="btn btn-sm" onclick="dismissWelcome();fresh()">Upload Files</button>
+              <button class="btn btn-primary btn-sm" onclick="dismissWelcome();demo(false)">Explore Invoice Demo →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function dismissWelcome() {
+  const cb = $('dont-show-guide');
+  if (cb && cb.checked) localStorage.setItem(GUIDE_KEY, '1');
+  else if (cb && !cb.checked) localStorage.removeItem(GUIDE_KEY);
+  closeModal();
+}
+
+function confirmDeleteModal(id, label) {
+  $('modal-root').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="del-title">
+        <div class="modal-body">
+          <h2 id="del-title">Delete saved review?</h2>
+          <p class="muted space-sm">This permanently removes <strong>${esc(label)}</strong> (#${id}) from history and updates vendor totals &amp; duplicate checks.</p>
+          <div class="tools space-lg" style="justify-content:flex-end">
+            <button class="btn btn-sm" onclick="closeModal()">Cancel</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteReview(${id})">Delete review</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function copyText(text, label = 'Copied') {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(label + ' to clipboard.', 'ok');
+  } catch (_) {
+    toast('Clipboard unavailable — select and copy manually.', 'error');
+  }
+}
+
+const GUIDE_TEMPLATES = {
+  po: 'Item,Qty,Rate\nNetwork router,100,5000\nEthernet switch,50,3000',
+  inv4: 'Item,Quantity,Price,Amount\nUSB-C docking station,10,4800,48000\nEthernet switch,50,3200,160000',
+  bank: 'Date,Merchant,Amount\n2026-10-03,Lake Cafe,350.00\n2026-10-06,City Cabs,450.00',
+};
+
+function copyTemplate(key, label) {
+  copyText(GUIDE_TEMPLATES[key] || '', label);
+}
+
+function copySource(sideIndex) {
+  const x = r?.lines?.[selected];
+  if (!x) return;
+  const row = sideIndex === 0 ? d.left[x.i] : d.right[x.j];
+  if (row?.source) copyText(row.source, 'Source line copied');
+}
+
+function confirmDeleteByIndex(idx) {
+  const rec = records[idx];
+  if (!rec) return;
+  confirmDeleteModal(rec.id, `${rec.data.vendor} — ${rec.data.reference}`);
+}
+
+async function demo(bank = false) {
+  try {
+    d = await api('/demo?bank=' + bank);
+    sample = true;
+    skips = {};
+    uploadedMeta = {
+      left: { name: bank ? 'receipts.pdf (sample)' : 'order.pdf (sample)', count: d.left.length, skipped: 0 },
+      right: { name: bank ? 'statement.pdf (sample)' : 'invoice.pdf (sample)', count: d.right.length, skipped: 0 },
+    };
+    await compare();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function compare(save = false) {
+  if (!d) return;
+  if (!d.vendor || !d.vendor.trim()) {
+    toast('Please enter a vendor or account label before comparing.', 'error');
+    return;
+  }
+  if (!d.reference || !d.reference.trim()) {
+    toast('Please enter an invoice or statement reference.', 'error');
+    return;
+  }
+  if (!d.left.length || !d.right.length) {
+    toast('Add at least one row on both sides before comparing.', 'error');
+    return;
+  }
+  const result = await api('/compare?save=' + save, d);
+  r = result;
+  selected = 0;
+  filterMode = 'all';
+  searchTerm = '';
+  sortMode = 'default';
+  saved = save ? { id: r.id, status: 'Open', note: '' } : null;
+  if (save) toast(`Review #${r.id} saved to history.`, 'ok');
+  render();
+}
+
+function fresh(bank = false) {
+  d = { left: [], right: [], vendor: '', reference: '', overrides: {}, bank };
+  r = null;
+  saved = null;
+  sample = false;
+  skips = {};
+  uploadedMeta = { left: null, right: null };
+  edit();
+}
+
+function switchIntakeMode(bank) {
+  d.bank = bank;
+  d.left = [];
+  d.right = [];
+  d.overrides = {};
+  skips = {};
+  uploadedMeta = { left: null, right: null };
+  edit();
+}
+
+function edit() {
+  const readyMeta = !!(d.vendor.trim() && d.reference.trim());
+  const readyRows = d.left.length > 0 && d.right.length > 0;
+  const sideLabels = names();
+  const tplLinks = d.bank
+    ? `<a class="btn btn-xs" href="/sample-csv/receipts" download>↓ Receipts CSV</a>
+       <a class="btn btn-xs" href="/sample-csv/statement" download>↓ Debits CSV</a>
+       <a class="btn btn-xs" href="/samples/receipts.pdf" download>↓ Receipts PDF</a>`
+    : `<a class="btn btn-xs" href="/sample-csv/po" download>↓ PO CSV</a>
+       <a class="btn btn-xs" href="/sample-csv/invoice" download>↓ Invoice CSV</a>
+       <a class="btn btn-xs" href="/sample-csv/invoice4col" download>↓ 4-Col Invoice CSV</a>`;
+
+  page(`
+    <div class="eyebrow">Document intake</div>
+    <div class="row">
+      <div>
+        <h1>Prepare reconciliation</h1>
+        <p class="subhead">Upload PDF/CSV documents or enter rows manually, verify extracted values, then compare.</p>
+      </div>
+      <div class="tools push">
+        <button class="btn" onclick="demo(d.bank)">Load ${d.bank ? 'expenses' : 'invoice'} demo</button>
+        <button class="btn btn-primary" id="compare-btn" onclick="runCompareFromEdit(this)">Compare rows →</button>
+      </div>
+    </div>
+
+    <div class="stepper" aria-label="Setup steps">
+      <div class="step-item ${readyMeta ? 'done' : 'active'}"><span class="step-num">${readyMeta ? '✓' : '1'}</span> Setup &amp; reference</div>
+      <div class="step-sep"></div>
+      <div class="step-item ${readyRows ? 'done' : readyMeta ? 'active' : ''}"><span class="step-num">${readyRows ? '✓' : '2'}</span> Upload or enter rows</div>
+      <div class="step-sep"></div>
+      <div class="step-item ${readyMeta && readyRows ? 'active' : ''}"><span class="step-num">3</span> Compare &amp; review</div>
+    </div>
+
+    <div class="mode-cards">
+      <button type="button" class="mode-card ${!d.bank ? 'active' : ''}" onclick="if(d.bank)switchIntakeMode(false)">
+        <h3>📄 Order &amp; Invoice</h3>
+        <p>Match PO line items to vendor invoices. Supports synonym wording, 3- or 4-column tables &amp; historical price checks.</p>
+      </button>
+      <button type="button" class="mode-card ${d.bank ? 'active' : ''}" onclick="if(!d.bank)switchIntakeMode(true)">
+        <h3>🏦 Receipts &amp; Bank Debits</h3>
+        <p>Reconcile a receipt register against debit-only bank statements within ±3 days. Separates missing charges from net total.</p>
+      </button>
+    </div>
+
+    <div class="card pad">
+      <div class="grid g2" style="margin:0">
+        <label class="field">
+          ${d.bank ? 'Account label' : 'Vendor name'}
+          <input id="inp-vendor" maxlength="90" placeholder="${d.bank ? 'e.g., Corporate Card — Ops' : 'e.g., Northline Networks'}" value="${esc(d.vendor)}" oninput="d.vendor=this.value">
+        </label>
+        <label class="field">
+          ${d.bank ? 'Statement reference' : 'Invoice number'}
+          <input id="inp-ref" maxlength="80" placeholder="${d.bank ? 'e.g., DEC-2026' : 'e.g., INV-208'}" value="${esc(d.reference)}" oninput="d.reference=this.value">
+        </label>
+      </div>
+      <div class="row space" style="padding-top:12px;border-top:1px solid var(--line)">
+        <small style="flex:1;min-width:220px">
+          Accepted: PDF or UTF-8 CSV (max 6 MB, 10 pages, 100 rows/side).
+          ${d.bank
+            ? 'Columns: <code>Date (YYYY-MM-DD), Merchant, Amount</code>.'
+            : 'Columns: <code>Item, Qty, Rate</code> (optional 4th <code>Amount</code> column requires header).'}
+          ${health.ocr ? 'OCR enabled for scanned PDFs.' : 'Text PDFs &amp; CSV supported (OCR optional via Tesseract).'}
+        </small>
+        <div class="tools">${tplLinks}</div>
+      </div>
+    </div>
+
+    <div class="grid g2 space">
+      ${['left', 'right'].map((k, idx) => `
+        <section class="card pad">
+          <div class="row">
+            <h2>${sideLabels[idx]}</h2>
+            <span class="badge neutral push" id="count-${k}">${d[k].length} rows</span>
+          </div>
+          <label class="dropzone" id="dz-${k}"
+                 ondragover="dzOver(event,'${k}')"
+                 ondragleave="dzLeave(event,'${k}')"
+                 ondrop="dzDrop(event,'${k}')">
+            <input aria-label="${sideLabels[idx]}" type="file" accept=".pdf,.csv" onchange="uploadFile(this.files[0],'${k}',this)">
+            <strong>Drop PDF or CSV here, or click to browse</strong>
+            <small>Uploading replaces this side and resets manual links</small>
+          </label>
+          <div id="meta-${k}"></div>
+          <div id="${k}"></div>
+        </section>
+      `).join('')}
+    </div>
+  `, 'work');
+
+  renderIntakeSide('left');
+  renderIntakeSide('right');
+}
+
+async function runCompareFromEdit(btn) {
+  btn.disabled = true;
+  const orig = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner"></span> Comparing…';
+  try {
+    await compare(false);
+  } catch (e) {
+    toast(e.message, 'error');
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+}
+
+function dzOver(e, k) {
+  e.preventDefault();
+  $('dz-' + k)?.classList.add('drag');
+}
+function dzLeave(e, k) {
+  $('dz-' + k)?.classList.remove('drag');
+}
+function dzDrop(e, k) {
+  e.preventDefault();
+  $('dz-' + k)?.classList.remove('drag');
+  const file = e.dataTransfer?.files?.[0];
+  if (file) uploadFile(file, k, null);
+}
+
+async function uploadFile(file, k, inputEl) {
+  if (!file) return;
+  const dz = $('dz-' + k);
+  const oldHtml = dz ? dz.innerHTML : '';
+  if (dz) dz.innerHTML = '<span class="spinner"></span> &nbsp;<strong>Extracting rows from ' + esc(file.name) + '…</strong>';
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const data = await api('/extract?bank=' + d.bank, fd);
+    d[k] = data.rows;
+    d.overrides = {};
+    skips[k] = data.skipped;
+    uploadedMeta[k] = { name: file.name, count: data.rows.length, skipped: data.skipped.length };
+    if (data.rows.length === 0) {
+      toast(`No valid rows extracted from ${file.name}. Inspect skipped lines below.`, 'error');
+    } else {
+      toast(`${data.rows.length} rows extracted from ${file.name}.` + (data.skipped.length ? ` (${data.skipped.length} lines skipped)` : ''), 'ok');
+    }
+    if (dz) dz.innerHTML = oldHtml;
+    renderIntakeSide(k);
+  } catch (e) {
+    if (dz) dz.innerHTML = oldHtml;
+    toast(e.message, 'error');
+  } finally {
+    if (inputEl) inputEl.value = '';
+  }
+}
+
+function renderIntakeSide(k) {
+  const cols = d.bank ? ['date', 'name', 'price'] : ['name', 'qty', 'price'];
+  const labels = d.bank ? ['Date', 'Merchant', 'Debit ₹'] : ['Description', 'Qty', 'Rate ₹'];
+  const cls = 'edit-row ' + (d.bank ? 'bank' : '');
+  const meta = uploadedMeta[k];
+  const metaEl = $('meta-' + k);
+  if (metaEl) {
+    metaEl.innerHTML = meta
+      ? `<div class="upload-meta">
+           <span class="badge ok">✓ ${esc(meta.name)}</span>
+           <span class="muted">${meta.count} parsed${meta.skipped ? ` · ${meta.skipped} skipped` : ''}</span>
+         </div>`
+      : '';
+  }
+  const cnt = $('count-' + k);
+  if (cnt) cnt.textContent = `${d[k].length} row${d[k].length === 1 ? '' : 's'}`;
+  const total = d[k].reduce((s, x) => s + amt(x), 0);
+
+  $(k).innerHTML = (d[k].length
+    ? `<div class="${cls} edit-head">${labels.map(t => `<span>${t}</span>`).join('')}<span></span></div>` +
+      d[k].map((x, i) => `
+        <div class="${cls}">
+          ${cols.map(c => {
+            const ph = c === 'date' ? 'YYYY-MM-DD' : c === 'price' ? '0.00' : c === 'qty' ? '1' : 'Item name';
+            return `<input aria-label="${c} row ${i + 1}" placeholder="${ph}" value="${esc(x[c])}" oninput="updateRowField('${k}',${i},'${c}',this.value)">`;
+          }).join('')}
+          <button type="button" class="icon-btn" aria-label="Remove row ${i + 1}" title="Remove row" onclick="removeRow('${k}',${i})">×</button>
+        </div>
+      `).join('')
+    : `<p class="muted" style="padding:10px 0;text-align:center">No rows yet. Drop a file above or click <strong>Add row</strong>.</p>`) +
+    `<div class="subtotal-bar">
+       <div class="tools">
+         <button type="button" class="btn btn-xs" onclick="addRow('${k}')">＋ Add row</button>
+         ${d[k].length ? `<button type="button" class="btn btn-ghost btn-xs" onclick="clearSide('${k}')">Clear</button>` : ''}
+       </div>
+       <span>Subtotal: <strong>${money(total)}</strong></span>
+     </div>` +
+    (skips[k]?.length
+      ? `<details><summary>Inspect ${skips[k].length} skipped / header lines</summary>
+           ${skips[k].map(s => `<div class="source-box">${esc(s)}</div>`).join('')}
+         </details>`
+      : '');
+}
+
+function updateRowField(k, i, c, val) {
+  d[k][i][c] = val;
+  d.overrides = {};
+  const total = d[k].reduce((s, x) => s + amt(x), 0);
+  const sub = $(k)?.querySelector('.subtotal-bar strong');
+  if (sub) sub.textContent = money(total);
+}
+
+function addRow(k) {
+  d[k].push({ name: '', qty: 1, price: '', date: '', source: 'Manual' });
+  renderIntakeSide(k);
+}
+function removeRow(k, i) {
+  d[k].splice(i, 1);
+  d.overrides = {};
+  renderIntakeSide(k);
+}
+function clearSide(k) {
+  d[k] = [];
+  d.overrides = {};
+  skips[k] = [];
+  uploadedMeta[k] = null;
+  renderIntakeSide(k);
+}
+
+function getVisibleLineIndices() {
+  const q = searchTerm.trim().toLowerCase();
+  let list = r.lines.map((x, idx) => ({ x, idx }));
+  if (filterMode === 'flagged') list = list.filter(o => o.x.flags.length > 0);
+  if (filterMode === 'matched') list = list.filter(o => o.x.flags.length === 0);
+  if (q) {
+    list = list.filter(({ x }) => {
+      const a = d.left[x.i], b = d.right[x.j];
+      const hay = [a?.name, b?.name, a?.source, b?.source, x.flags.join(' ')].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+  }
+  if (sortMode === 'overcharge') {
+    list.sort((u, v) => v.x.delta - u.x.delta);
+  } else if (sortMode === 'abs') {
+    list.sort((u, v) => Math.abs(v.x.delta) - Math.abs(u.x.delta));
+  } else if (sortMode === 'score') {
+    list.sort((u, v) => (u.x.score ?? -1) - (v.x.score ?? -1));
+  }
+  return list;
+}
+
+function render() {
+  if (!r || !d) return edit();
+  const flaggedCount = r.lines.filter(x => x.flags.length).length;
+  const matchedCount = r.lines.length - flaggedCount;
+  const matchPct = r.lines.length ? Math.round((matchedCount / r.lines.length) * 100) : 0;
+  const priceDiffs = r.lines.filter(x => x.flags.some(f => f === 'Unit price' || f === 'Amount')).length;
+  const qtyDiffs = r.lines.filter(x => x.flags.includes('Quantity')).length;
+  const unmatchedCount = r.lines.filter(x => x.i == null || x.j == null).length;
+  const titles = names();
+  const net = r.billed - r.expected;
+
+  page(`
+    <div class="eyebrow">
+      ${sample ? 'Interactive sample' : saved ? `Saved review #${saved.id}` : 'Draft review'}
+      <span>·</span> ${d.bank ? 'Expenses' : 'Purchasing'}
+      ${saved ? `<span class="badge ${saved.status === 'Disputed' ? 'bad' : saved.status === 'Reviewed' ? 'ok' : 'info'}" style="text-transform:none;letter-spacing:0">${esc(saved.status)}</span>` : ''}
+    </div>
+    <div class="row">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <h1>${esc(d.vendor)}</h1>
+        <span class="badge ${flaggedCount ? 'warn' : 'ok'}">${flaggedCount ? `${flaggedCount} to check` : 'Balanced'}</span>
+      </div>
+      <div class="tools push">
+        <button class="btn btn-sm" onclick="editDraft()">${saved ? 'Copy to draft' : 'Edit inputs'}</button>
+        <button class="btn btn-sm" onclick="downloadCSV()">↓ Export CSV</button>
+        <button class="btn btn-sm" onclick="window.print()">Print</button>
+        ${saved ? '' : `<button class="btn btn-primary btn-sm" onclick="saveCurrent(this)">Save review</button>`}
+      </div>
+    </div>
+    <p class="subhead">
+      <strong>${esc(d.reference)}</strong> &nbsp;·&nbsp; ${titles.join(' vs. ')} &nbsp;·&nbsp; INR
+      ${sample ? `&nbsp;·&nbsp; <button class="link-btn" onclick="demo(!d.bank)">Switch to ${d.bank ? 'invoice' : 'receipts'} demo →</button>` : ''}
+    </p>
+
+    ${r.duplicate ? `
+      <div class="banner" role="alert">
+        <span class="banner-icon">⚠️</span>
+        <div><strong>Possible duplicate reference:</strong> This ${d.bank ? 'account' : 'vendor'} and reference (<code>${esc(d.reference)}</code>) already exist in saved history. Verify before approving payment.</div>
+      </div>` : ''}
+
+    <div class="grid g4">
+      <div class="card pad">
+        <div class="kpi-label">${titles[0]}</div>
+        <div class="metric">${money(r.expected)}</div>
+        <small>${d.left.length} line item${d.left.length === 1 ? '' : 's'}</small>
+      </div>
+      <div class="card pad">
+        <div class="kpi-label">${titles[1]}</div>
+        <div class="metric">${money(r.billed)}</div>
+        <small>${d.right.length} line item${d.right.length === 1 ? '' : 's'}</small>
+      </div>
+      <div class="card pad kpi-dark">
+        <div class="kpi-label">Positive differences</div>
+        <div class="metric">${money(r.excess)}</div>
+        <small>Net difference: ${net > 0 ? '+' : ''}${money(net)}</small>
+        <svg class="wave" viewBox="0 0 150 130" aria-hidden="true">
+          ${Array.from({ length: 14 }, (_, i) => `<path d="M0 ${145 + i * 4} Q72 ${32 + i * 6} 165 ${-40 + i * 8}" stroke="#5cd6bc" stroke-width="1" fill="none"/>`).join('')}
+        </svg>
+      </div>
+      <div class="card pad">
+        <div class="kpi-label">Clean match rate</div>
+        <div class="metric">${matchedCount} / ${r.lines.length}</div>
+        <div class="track" style="margin-top:4px"><div style="width:${matchPct}%"></div></div>
+        <div class="chips">
+          ${priceDiffs ? `<span class="chip warn">${priceDiffs} ${d.bank ? 'amount' : 'price'}</span>` : ''}
+          ${qtyDiffs ? `<span class="chip warn">${qtyDiffs} qty</span>` : ''}
+          ${unmatchedCount ? `<span class="chip warn">${unmatchedCount} unmatched</span>` : ''}
+          ${!flaggedCount ? `<span class="chip ok">All exact</span>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="grid split">
+      <section class="card">
+        <div class="table-toolbar">
+          <div class="seg" role="tablist" aria-label="Filter line items">
+            <button role="tab" class="${filterMode === 'all' ? 'active' : ''}" onclick="setFilter('all')">All ${r.lines.length}</button>
+            <button role="tab" class="${filterMode === 'flagged' ? 'active' : ''}" onclick="setFilter('flagged')">Flagged ${flaggedCount}</button>
+            <button role="tab" class="${filterMode === 'matched' ? 'active' : ''}" onclick="setFilter('matched')">Matched ${matchedCount}</button>
+          </div>
+          <div class="search-box">
+            <input type="search" id="line-search" placeholder="Search items or flags…" value="${esc(searchTerm)}" oninput="onLineSearch(this.value)">
+          </div>
+          <select class="sort-select" aria-label="Sort line items" onchange="sortMode=this.value;renderTableBody()">
+            <option value="default" ${sortMode === 'default' ? 'selected' : ''}>Sort: Default order</option>
+            <option value="overcharge" ${sortMode === 'overcharge' ? 'selected' : ''}>Sort: Largest overcharge</option>
+            <option value="abs" ${sortMode === 'abs' ? 'selected' : ''}>Sort: Largest difference</option>
+            <option value="score" ${sortMode === 'score' ? 'selected' : ''}>Sort: Lowest score</option>
+          </select>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>${d.bank ? 'Merchant' : 'Item description'}</th>
+                <th class="num">Expected</th>
+                <th class="num">${d.bank ? 'Debit' : 'Billed'}</th>
+                <th class="num">Difference</th>
+                <th>Finding</th>
+              </tr>
+            </thead>
+            <tbody id="lines-body"></tbody>
+          </table>
+        </div>
+        <div class="pad" style="border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <small>Click a row (or use <span class="kbd">↑</span> <span class="kbd">↓</span>) to inspect its evidence and match score.</small>
+          <small id="visible-count"></small>
+        </div>
+      </section>
+
+      <aside id="detail" class="card pad sticky-panel" aria-label="Selected line evidence"></aside>
+    </div>
+
+    ${saved ? `
+      <div class="card pad space">
+        <div class="row">
+          <h2>Review decision</h2>
+          <small class="push" id="note-count">${saved.note.length}/500</small>
+        </div>
+        <div class="row space-sm">
+          <select id="status" style="width:170px" aria-label="Review status">
+            ${['Open', 'Reviewed', 'Disputed'].map(s => `<option ${s === saved.status ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+          <input id="note" style="flex:1;min-width:200px" placeholder="Add audit note or dispute reason…" maxlength="500" value="${esc(saved.note)}" oninput="$('note-count').textContent=this.value.length+'/500'">
+          <button class="btn btn-primary" onclick="decision(this)">Update decision</button>
+        </div>
+      </div>` : `
+      <div class="banner info space">
+        <span class="banner-icon">💡</span>
+        <div>
+          <strong>Ready to track this review?</strong> Click <strong>Save review</strong> to store a snapshot in History, test duplicate-reference detection, and unlock vendor spend &amp; historical median price alerts.
+        </div>
+      </div>`}
+  `, 'work');
+
+  renderTableBody();
+  detail();
+}
+
+function renderTableBody() {
+  const tbody = $('lines-body');
+  if (!tbody) return;
+  const visible = getVisibleLineIndices();
+  const vc = $('visible-count');
+  if (vc) vc.textContent = `Showing ${visible.length} of ${r.lines.length} rows`;
+
+  if (!visible.length) {
+    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">
+      <div class="empty-icon">🔍</div>
+      <h3>No matching rows</h3>
+      <p>Try clearing your search or switching the filter.</p>
+      <button class="btn btn-sm space-sm" onclick="filterMode='all';searchTerm='';render()">Reset filters</button>
+    </div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = visible.map(({ x, idx }) => {
+    const a = d.left[x.i], b = d.right[x.j];
+    const manual = x.i != null && x.i in d.overrides;
+    const primary = (a || b).name;
+    let sub = '';
+    if (a && b && a.name !== b.name) sub = '↔ ' + b.name;
+    else if (d.bank) sub = (a || b).date;
+    else sub = `Line ${idx + 1}`;
+    if (manual) sub += ' · Manual';
+    const dCls = x.delta > 0 ? 'delta-pos' : x.delta < 0 ? 'delta-neg' : 'delta-zero';
+    const flagText = x.flags.length
+      ? esc(x.flags[0].split(' of ')[0]) + (x.flags.length > 1 ? ` +${x.flags.length - 1}` : '')
+      : 'Matched';
+
+    return `<tr data-id="${idx}" tabindex="0" class="${selected === idx ? 'chosen' : ''}"
+                onclick="selectLine(${idx})"
+                onkeydown="if(event.key==='Enter')selectLine(${idx})">
+      <td>
+        <div class="cell-main">${esc(primary)}</div>
+        <div class="cell-sub">${esc(sub)}</div>
+      </td>
+      <td class="num">${a ? `${money(amt(a))}<small>${d.bank ? esc(a.date) : `${a.qty} × ${money(Math.round(a.price * 100))}`}</small>` : '—'}</td>
+      <td class="num">${b ? `${money(amt(b))}<small>${d.bank ? esc(b.date) : `${b.qty} × ${money(Math.round(b.price * 100))}`}</small>` : '—'}</td>
+      <td class="num ${dCls}">${x.delta > 0 ? '+' : ''}${money(x.delta)}</td>
+      <td><span class="badge ${x.flags.length ? 'warn' : 'ok'}">${flagText}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function setFilter(mode) {
+  filterMode = mode;
+  const visible = getVisibleLineIndices();
+  if (visible.length && !visible.some(v => v.idx === selected)) {
+    selected = visible[0].idx;
+  }
+  render();
+}
+
+function onLineSearch(val) {
+  searchTerm = val;
+  const visible = getVisibleLineIndices();
+  if (visible.length && !visible.some(v => v.idx === selected)) {
+    selected = visible[0].idx;
+    detail();
+  }
+  renderTableBody();
+}
+
+async function saveCurrent(btn) {
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Saving…';
+  try {
+    await compare(true);
+  } catch (e) {
+    toast(e.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Save review';
+  }
+}
+
+function editDraft() {
+  saved = null;
+  r = null;
+  sample = false;
+  edit();
+}
+
+function selectLine(i) {
+  selected = i;
+  document.querySelectorAll('tr[data-id]').forEach(tr => tr.classList.toggle('chosen', +tr.dataset.id === i));
+  detail();
+}
+
+function detail() {
+  const el = $('detail');
+  if (!el || !r) return;
+  const x = r.lines[selected];
+  if (!x) {
+    el.innerHTML = '<div class="empty-state"><h3>No row selected</h3><p>Select a line item to inspect evidence.</p></div>';
+    return;
+  }
+  const a = d.left[x.i], b = d.right[x.j];
+  const manual = x.i != null && x.i in d.overrides;
+  const pct = x.score != null ? Math.round(x.score * 100) : null;
+  const tier = manual ? 'manual' : pct != null && pct < 75 ? 'warn' : '';
+  const tierText = manual
+    ? 'Manual override'
+    : pct != null
+      ? (pct >= 75 ? 'High confidence' : 'Low confidence — verify link')
+      : 'Unmatched row';
+
+  el.innerHTML = `
+    <div class="eyebrow">Line ${selected + 1} · Evidence</div>
+    <h2>${esc((a || b).name)}</h2>
+    <div class="chips" style="margin-top:8px">
+      ${x.flags.length
+        ? x.flags.map(f => `<span class="badge warn">${esc(f)}</span>`).join('')
+        : `<span class="badge ok">✓ Matched exactly</span>`}
+    </div>
+
+    ${pct != null ? `
+      <div class="row space" style="justify-content:space-between">
+        <strong style="font-size:13px">Match confidence</strong>
+        <strong style="font-size:14px">${pct}%</strong>
+      </div>
+      <div class="track ${tier}"><div style="width:${pct}%"></div></div>
+      <small class="space-sm">${tierText} · ${d.bank ? 'Merchant, date &amp; amount rule' : 'TF-IDF + logistic regression score (uncalibrated)'}</small>
+    ` : manual ? `
+      <div class="banner info space-sm" style="margin-bottom:0"><span class="banner-icon">✋</span><div><strong>Manual link:</strong> Reserved before the automatic matcher ran.</div></div>
+    ` : ''}
+
+    <div class="calc-box">
+      <div class="calc-line"><span>${names()[0]}</span><strong>${a ? money(amt(a)) : '—'}</strong></div>
+      ${a && !d.bank ? `<div class="calc-line"><small>${a.qty} × ${money(Math.round(a.price * 100))}</small><span></span></div>` : ''}
+      <div class="calc-line" style="margin-top:4px"><span>${names()[1]}</span><strong>${b ? money(amt(b)) : '—'}</strong></div>
+      ${b && !d.bank ? `<div class="calc-line"><small>${b.qty} × ${money(Math.round(b.price * 100))}</small><span></span></div>` : ''}
+      <div class="calc-line calc-total">
+        <span>Difference</span>
+        <span class="${x.delta > 0 ? 'delta-pos' : x.delta < 0 ? 'delta-neg' : 'delta-zero'}">${x.delta > 0 ? '+' : ''}${money(x.delta)}</span>
+      </div>
+    </div>
+
+    <hr>
+    ${[a, b].map((v, i) => `
+      <div class="source-head">
+        <strong>${names()[i]} source</strong>
+        ${v?.source ? `<button type="button" class="link-btn" onclick="copySource(${i})">Copy</button>` : ''}
+      </div>
+      <div class="source-box">${esc(v ? v.source : 'No linked row')}</div>
+    `).join('')}
+
+    ${!saved && a ? `
+      <hr>
+      <label class="field">
+        Correct link override
+        <select onchange="relink(${x.i},this.value)">
+          <option value="">Automatic (ML matcher)</option>
+          <option value="-1" ${manual && x.j == null ? 'selected' : ''}>Leave unmatched</option>
+          ${d.right.map((v, j) => `<option value="${j}" ${manual && x.j === j ? 'selected' : ''}>#${j + 1} · ${esc(v.name)} · ${money(amt(v))}</option>`).join('')}
+        </select>
+      </label>
+      <small class="space-sm">Manual choices reserve the row before the optimizer re-runs.</small>
+    ` : ''}
+  `;
+}
+
+async function relink(i, v) {
+  const prev = { ...d.overrides };
+  if (v === '') delete d.overrides[i];
+  else d.overrides[i] = +v;
+  try {
+    await compare(false);
+    const idx = r.lines.findIndex(ln => ln.i === i);
+    if (idx >= 0) selectLine(idx);
+    toast('Link updated and totals recalculated.', 'ok');
+  } catch (e) {
+    d.overrides = prev;
+    detail();
+    toast(e.message, 'error');
+  }
+}
+
+async function decision(btn) {
+  btn.disabled = true;
+  try {
+    const result = await api('/history/' + saved.id, { status: $('status').value, note: $('note').value }, 'PUT');
+    Object.assign(saved, result);
+    const idx = records.findIndex(x => x.id === saved.id);
+    if (idx >= 0) Object.assign(records[idx], result);
+    toast('Review decision saved.', 'ok');
+    render();
+  } catch (e) {
+    toast(e.message, 'error');
+    btn.disabled = false;
+  }
+}
+
+async function deleteReview(id) {
+  try {
+    await api('/history/' + id, undefined, 'DELETE');
+    closeModal();
+    toast(`Review #${id} deleted.`, 'ok');
+    await historyPage();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+function openSaved(i) {
+  saved = records[i];
+  r = saved.report;
+  d = structuredClone(saved.data);
+  skips = {};
+  sample = false;
+  selected = 0;
+  filterMode = 'all';
+  searchTerm = '';
+  sortMode = 'default';
+  render();
+}
+
+async function historyPage() {
+  try {
+    records = await api('/history');
+  } catch (e) {
+    toast(e.message, 'error');
+    records = [];
+  }
+  const totals = new Map();
+  const seen = new Set();
+  for (const x of records) {
+    const key = JSON.stringify([x.data.vendor.toLowerCase(), x.data.reference.toLowerCase()]);
+    if (x.data.bank || seen.has(key)) continue;
+    seen.add(key);
+    totals.set(x.data.vendor, (totals.get(x.data.vendor) || 0) + x.report.billed);
+  }
+  const vendors = [...totals].sort((a, b) => b[1] - a[1]);
+  const totalSpend = [...totals.values()].reduce((s, v) => s + v, 0);
+  const openCount = records.filter(x => x.status === 'Open').length;
+  const disputedCount = records.filter(x => x.status === 'Disputed').length;
+
+  page(`
+    <div class="eyebrow">Audit trail</div>
+    <div class="row">
+      <div>
+        <h1>Review history</h1>
+        <p class="subhead">Saved snapshots stored in SQLite · Timestamps in UTC</p>
+      </div>
+      <div class="tools push">
+        <button class="btn" onclick="demo(false)">Load sample</button>
+        <button class="btn btn-primary" onclick="fresh()">＋ New review</button>
+      </div>
+    </div>
+
+    <div class="grid g4">
+      <div class="card pad"><div class="kpi-label">Saved reviews</div><div class="metric">${records.length}</div><small>All snapshots</small></div>
+      <div class="card pad"><div class="kpi-label">Open</div><div class="metric">${openCount}</div><small>Pending review</small></div>
+      <div class="card pad"><div class="kpi-label">Disputed</div><div class="metric" style="color:${disputedCount ? 'var(--bad)' : 'inherit'}">${disputedCount}</div><small>Flagged disputes</small></div>
+      <div class="card pad"><div class="kpi-label">Unique invoice spend</div><div class="metric">${money(totalSpend)}</div><small>Latest per vendor + ref</small></div>
+    </div>
+
+    ${vendors.length ? `
+      <section class="card pad space">
+        <h2>Invoice totals by vendor</h2>
+        <small>Latest saved version per reference · Includes open and disputed bills</small>
+        <div class="space-sm">
+          ${vendors.slice(0, 6).map(([k, v]) => `
+            <div style="margin-top:11px">
+              <div class="row" style="justify-content:space-between"><span><strong>${esc(k)}</strong></span><strong>${money(v)}</strong></div>
+              <div class="track"><div style="width:${100 * v / Math.max(1, vendors[0][1])}%"></div></div>
+            </div>
+          `).join('')}
+        </div>
+      </section>` : ''}
+
+    <section class="card space">
+      <div class="table-toolbar">
+        <div class="seg">
+          ${['All', 'Open', 'Reviewed', 'Disputed'].map(s => `<button class="${histStatus === s ? 'active' : ''}" onclick="histStatus='${s}';renderHistoryList()">${s}</button>`).join('')}
+        </div>
+        <select class="sort-select" style="min-width:135px" aria-label="Filter by mode" onchange="histKind=this.value;renderHistoryList()">
+          <option value="all" ${histKind === 'all' ? 'selected' : ''}>All modes</option>
+          <option value="invoice" ${histKind === 'invoice' ? 'selected' : ''}>Invoices</option>
+          <option value="bank" ${histKind === 'bank' ? 'selected' : ''}>Expenses</option>
+        </select>
+        <div class="search-box" style="max-width:300px">
+          <input type="search" placeholder="Search vendor, ref, note or item…" value="${esc(histSearch)}" oninput="histSearch=this.value;renderHistoryList()">
+        </div>
+      </div>
+      <div id="hist-results" class="pad"></div>
+    </section>
+  `, 'hist');
+
+  renderHistoryList();
+}
+
+function renderHistoryList() {
+  const box = $('hist-results');
+  if (!box) return;
+  const q = histSearch.trim().toLowerCase();
+  const filtered = records.map((x, idx) => ({ x, idx })).filter(({ x }) => {
+    if (histStatus !== 'All' && x.status !== histStatus) return false;
+    if (histKind === 'invoice' && x.data.bank) return false;
+    if (histKind === 'bank' && !x.data.bank) return false;
+    if (q && !JSON.stringify([x.data, x.status, x.note]).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (!filtered.length) {
+    box.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">🗂️</div>
+      <h3>${records.length ? 'No matching reviews' : 'No saved reviews yet'}</h3>
+      <p>${records.length ? 'Try another search term or status filter.' : 'Compare a demo or upload your own documents, then click Save review.'}</p>
+      ${records.length ? '' : '<button class="btn btn-primary btn-sm space" onclick="demo(false)">Open invoice demo</button>'}
+    </div>`;
+    return;
+  }
+
+  box.innerHTML = filtered.map(({ x, idx }) => {
+    const sBadge = x.status === 'Disputed' ? 'bad' : x.status === 'Reviewed' ? 'ok' : 'info';
+    return `<div class="hist-item">
+      <div class="hist-main">
+        <div class="hist-title">
+          <strong>${esc(x.data.vendor)}</strong>
+          <code>${esc(x.data.reference)}</code>
+          <span class="badge neutral">${x.data.bank ? 'Expenses' : 'Invoice'}</span>
+          <span class="badge ${sBadge}">${esc(x.status)}</span>
+          ${x.report.duplicate ? `<span class="badge warn">Duplicate ID</span>` : ''}
+        </div>
+        <small style="margin-top:4px">${esc(x.stamp)} UTC${x.note ? ` · Note: ${esc(x.note)}` : ''}</small>
+      </div>
+      <div style="text-align:right">
+        <strong>${money(x.report.billed)}</strong>
+        <small>Excess: ${money(x.report.excess)}</small>
+      </div>
+      <div class="tools">
+        <button class="btn btn-sm" onclick="openSaved(${idx})">Open →</button>
+        <button class="btn btn-danger btn-sm" aria-label="Delete review ${x.id}" onclick="confirmDeleteByIndex(${idx})">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function guidePage() {
+  const csvPo = GUIDE_TEMPLATES.po;
+  const csv4 = GUIDE_TEMPLATES.inv4;
+  const csvBank = GUIDE_TEMPLATES.bank;
+
+  page(`
+    <div class="hero">
+      <div class="eyebrow" style="color:#9df1ca">App guide &amp; methodology</div>
+      <h1>How to use InvoiceLens</h1>
+      <p>A step-by-step guide to reconciling purchase orders with invoices and receipts with bank debits, plus the exact ML pipeline, input contract, and downloadable test files.</p>
+      <div class="tools space">
+        <button class="btn btn-light btn-sm" onclick="demo(false)">Try Invoice Demo →</button>
+        <button class="btn btn-outline-light btn-sm" onclick="demo(true)">Try Expenses Demo</button>
+        <button class="btn btn-outline-light btn-sm" onclick="fresh()">Upload Your Own Files</button>
+        <span class="badge ${health.ocr ? 'ok' : 'neutral'}" style="margin-left:4px">${health.ocr ? '● Tesseract OCR Ready' : '● Text PDF & CSV Mode'}</span>
+      </div>
+      <svg class="bg-art" viewBox="0 0 260 180" aria-hidden="true">
+        ${Array.from({ length: 16 }, (_, i) => `<path d="M0 ${200 + i * 5} Q120 ${40 + i * 8} 280 ${-50 + i * 10}" stroke="#9df1ca" stroke-width="1.2" fill="none"/>`).join('')}
+      </svg>
+    </div>
+
+    <h2 class="space-lg">4-Step Workflow</h2>
+    <div class="grid g2 space-sm">
+      <div class="guide-step"><div class="guide-num">1</div><div><h3>Choose your reconciliation mode</h3><p class="muted space-sm">Use <strong>Order &amp; Invoice</strong> for vendor line-item bills (quantity + unit price) or <strong>Receipts &amp; Bank Debits</strong> for expense reconciliation (±3 day date matching).</p></div></div>
+      <div class="guide-step"><div class="guide-num">2</div><div><h3>Upload PDF/CSV or type rows</h3><p class="muted space-sm">Drag and drop files up to 6 MB / 10 pages / 100 rows. Always check the <em>skipped lines</em> drawer and live subtotals before clicking <strong>Compare rows</strong>.</p></div></div>
+      <div class="guide-step"><div class="guide-num">3</div><div><h3>Inspect matches &amp; override if needed</h3><p class="muted space-sm">Filter to <strong>Flagged</strong> rows, inspect raw source snippets &amp; match scores, and override any uncertain link manually — the optimizer re-runs automatically.</p></div></div>
+      <div class="guide-step"><div class="guide-num">4</div><div><h3>Save, track disputes &amp; export</h3><p class="muted space-sm">Save snapshots to History to enable duplicate-ID alerts, vendor spend bars &amp; historical price-spike detection (&gt;125% of prior median). Export CSV or Print anytime.</p></div></div>
+    </div>
+
+    <section class="card pad space">
+      <h2>Download Ready-to-Test Files</h2>
+      <p class="muted space-sm">Download any sample CSV or PDF below and upload it under <strong>New review</strong> to test InvoiceLens end-to-end.</p>
+      <div class="tpl-grid">
+        <div class="tpl-card"><strong>sample_purchase_order.csv</strong><small>5 ordered network/office items</small><a class="btn btn-xs" href="/sample-csv/po" download>↓ Download CSV</a></div>
+        <div class="tpl-card"><strong>sample_invoice.csv</strong><small>Synonym names + qty/price diffs</small><a class="btn btn-xs" href="/sample-csv/invoice" download>↓ Download CSV</a></div>
+        <div class="tpl-card"><strong>sample_invoice_4col.csv</strong><small>4-col table w/ 1 bad-math row</small><a class="btn btn-xs" href="/sample-csv/invoice4col" download>↓ Download CSV</a></div>
+        <div class="tpl-card"><strong>sample_receipts.csv</strong><small>3 dated expense receipts</small><a class="btn btn-xs" href="/sample-csv/receipts" download>↓ Download CSV</a></div>
+        <div class="tpl-card"><strong>sample_bank_debits.csv</strong><small>3 debits w/ gap &amp; mismatch</small><a class="btn btn-xs" href="/sample-csv/statement" download>↓ Download CSV</a></div>
+        <div class="tpl-card"><strong>order.pdf &amp; invoice.pdf</strong><small>Built-in PDF demo pair</small><div class="tools"><a class="btn btn-xs" href="/samples/order.pdf" download>PO</a><a class="btn btn-xs" href="/samples/invoice.pdf" download>INV</a></div></div>
+        <div class="tpl-card"><strong>receipts.pdf &amp; statement.pdf</strong><small>Built-in expense PDF pair</small><div class="tools"><a class="btn btn-xs" href="/samples/receipts.pdf" download>REC</a><a class="btn btn-xs" href="/samples/statement.pdf" download>STMT</a></div></div>
+        <div class="tpl-card"><strong>scan.pdf (OCR demo)</strong><small>${health.ocr ? 'OCR available on this host' : 'Requires Tesseract OCR on PATH'}</small><a class="btn btn-xs" href="/samples/scan.pdf" download>↓ Download PDF</a></div>
+      </div>
+    </section>
+
+    <section class="card pad space">
+      <h2>Supported Input Formats</h2>
+      <div class="grid g3" style="margin:12px 0 0">
+        <div>
+          <div class="row" style="justify-content:space-between"><strong>Order / Invoice (3-col)</strong><button class="link-btn" onclick="copyTemplate('po','3-column CSV copied')">Copy</button></div>
+          <pre>${esc(csvPo)}</pre>
+        </div>
+        <div>
+          <div class="row" style="justify-content:space-between"><strong>With Amount (4-col)</strong><button class="link-btn" onclick="copyTemplate('inv4','4-column CSV copied')">Copy</button></div>
+          <pre>${esc(csv4)}</pre>
+        </div>
+        <div>
+          <div class="row" style="justify-content:space-between"><strong>Receipts / Debits</strong><button class="link-btn" onclick="copyTemplate('bank','Bank CSV copied')">Copy</button></div>
+          <pre>${esc(csvBank)}</pre>
+        </div>
+      </div>
+      <p class="muted space-sm">Note: Use positive whole quantities and non-negative prices with up to 2 decimal places (INR). Quote CSV values containing commas. 4-column tables require a header containing <code>Qty/Quantity</code>, <code>Rate/Price</code>, and <code>Amount/Total</code> — rows whose math fails are sent to <em>skipped lines</em>.</p>
+    </section>
+
+    <section class="card pad space">
+      <h2>How the ML &amp; Exact Accounting Work</h2>
+      <p class="muted space-sm">InvoiceLens separates the <strong>uncertain step</strong> (matching product descriptions) from the <strong>deterministic step</strong> (exact integer paise arithmetic).</p>
+      <div class="pipeline">
+        <div class="pipe-node"><strong>1. Extract</strong><small>PyMuPDF groups words by baseline; Tesseract OCR fallback for image-only pages.</small></div>
+        <div class="pipe-node"><strong>2. Normalize</strong><small>Lowercase, strip punctuation, synonym map (<em>cordless→wireless</em>) &amp; unit folding.</small></div>
+        <div class="pipe-node"><strong>3. Score (ML)</strong><small>Char TF-IDF cosine, token Jaccard, sequence ratio &amp; digit-conflict guard in LogisticRegression.</small></div>
+        <div class="pipe-node"><strong>4. Assign</strong><small>SciPy Hungarian optimizer with 0.55 dummy abstention columns (prevents forced bad matches).</small></div>
+        <div class="pipe-node"><strong>5. Reconcile</strong><small>Exact integer paise math flags qty, unit price, unordered, unbilled &amp; &gt;125% price spikes.</small></div>
+      </div>
+
+      <div class="scroll space">
+        <table>
+          <thead><tr><th>Matcher baseline (30-pair eval set)</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">Positive F1</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>Raw exact string equality</td><td class="num">0.00</td><td class="num">0.00</td><td class="num">0.00</td><td class="cell-sub">Misses every synonym/reordered alias</td></tr>
+            <tr><td>Normalized token set equality</td><td class="num">1.00</td><td class="num">0.50</td><td class="num">0.67</td><td class="cell-sub">Zero false positives, misses partial matches</td></tr>
+            <tr><td><strong>Guarded Logistic Regression</strong></td><td class="num"><strong>1.00</strong></td><td class="num"><strong>0.90</strong></td><td class="num"><strong>0.95</strong></td><td class="cell-sub">9 TP, 1 miss, 0 FP (cutoff 0.55)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <small class="space-sm">Honest caveat: This synthetic 30-pair set from <code>pairs.csv</code> was used as a regression check during development and measures pair classification only — not OCR or end-to-end extraction accuracy. Prices are intentionally excluded from match features so price overcharges never hide a match.</small>
+    </section>
+
+    <div class="grid g2 space">
+      <section class="card pad">
+        <h2>Keyboard Shortcuts &amp; Tips</h2>
+        <div class="space-sm" style="display:grid;gap:9px;font-size:13px">
+          <div class="row" style="justify-content:space-between"><span>Move row selection in table</span><span><span class="kbd">↑</span> <span class="kbd">↓</span></span></div>
+          <div class="row" style="justify-content:space-between"><span>Select focused row</span><span class="kbd">Enter</span></div>
+          <div class="row" style="justify-content:space-between"><span>Close open guide / modal</span><span class="kbd">Esc</span></div>
+          <div class="row" style="justify-content:space-between"><span>Print audit-friendly report</span><span class="kbd">Ctrl/⌘ + P</span></div>
+        </div>
+        <hr>
+        <h3>Why is Positive Difference ≠ Net Difference?</h3>
+        <p class="muted space-sm">In the expenses demo, a missing ₹1,200 debit (<code>−₹1,200</code>) and an unreceipted ₹450 charge + ₹35 overcharge (<code>+₹485</code>) produce a net of <code>−₹715</code> — showing positive differences separately prevents missing charges from hiding behind missing receipts.</p>
+      </section>
+
+      <section class="card pad">
+        <h2>FAQ &amp; Troubleshooting</h2>
+        <details><summary>My scanned PDF failed to parse</summary><p class="muted">Image-only PDFs require <code>tesseract</code> with English data installed on <code>PATH</code>. Text-based PDFs and UTF-8 CSV files work without Tesseract. The status pill in the header shows whether OCR is active on this server.</p></details>
+        <details><summary>Why was a valid-looking row skipped?</summary><p class="muted">Check the <em>Inspect skipped lines</em> drawer. Common causes: missing header on a 4-column table, failed arithmetic (<code>qty × rate ≠ amount</code>), negative price, decimal quantity, or wrapped multi-line descriptions.</p></details>
+        <details><summary>When does the historical median alert trigger?</summary><p class="muted">When an invoice item matches at least <strong>3 prior saved reviews</strong> (distinct references, same vendor, same normalized name) and its unit price exceeds <strong>125%</strong> of the prior median.</p></details>
+        <details><summary>Where is my data stored?</summary><p class="muted">Snapshots, source snippets, and notes are stored unencrypted in a local SQLite database (<code>reviews.db</code> or <code>LENS_DB</code>). Use fictional or redacted documents on shared deployments.</p></details>
+      </section>
+    </div>
+  `, 'guide');
+}
+
+function downloadCSV() {
+  const cell = s => {
+    let t = String(s ?? '');
+    if (typeof s === 'string' && /^\s*[=+@\-\t\r]/.test(t)) t = "'" + t;
+    return '"' + t.replaceAll('"', '""') + '"';
+  };
+  const data = [['Vendor', 'Reference', 'Duplicate ID', 'Expected item', 'Billed item', 'Expected INR', 'Billed INR', 'Delta INR', 'Finding', 'Score', 'Expected source', 'Billed source', 'Status', 'Note']];
+  r.lines.forEach(x => {
+    const a = d.left[x.i], b = d.right[x.j];
+    data.push([
+      d.vendor, d.reference, r.duplicate, a?.name, b?.name,
+      amt(a) / 100, amt(b) / 100, x.delta / 100,
+      x.flags.join('; ') || 'Matched', x.score,
+      a?.source, b?.source, saved?.status, saved?.note,
+    ]);
+  });
+  const blob = new Blob(['\uFEFF' + data.map(row => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  const safeRef = (d.reference || 'report').replace(/[^a-z0-9_-]+/gi, '_');
+  link.download = `InvoiceLens_${safeRef}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  toast('CSV report downloaded.', 'ok');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('modal-root').innerHTML) {
+    closeModal();
+    return;
+  }
+  if (currentView === 'work' && r && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const visible = getVisibleLineIndices().map(v => v.idx);
+      if (!visible.length) return;
+      const pos = visible.indexOf(selected);
+      const next = e.key === 'ArrowDown'
+        ? visible[Math.min(visible.length - 1, pos + 1)]
+        : visible[Math.max(0, pos - 1)];
+      if (next !== selected) {
+        e.preventDefault();
+        selectLine(next);
+        document.querySelector(`tr[data-id="${next}"]`)?.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  }
+});
+
+(async () => {
+  checkHealth();
+  await demo(false);
+  if (localStorage.getItem(GUIDE_KEY) !== '1') {
+    openWelcome();
+  }
+})();
+</script>
+</body>
+</html>
